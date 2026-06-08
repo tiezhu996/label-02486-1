@@ -5,6 +5,8 @@ import com.dormitory.entity.Fee;
 import com.dormitory.entity.Student;
 import com.dormitory.service.FeeService;
 import com.dormitory.service.StudentService;
+import com.dormitory.ui.MainFrame;
+import com.dormitory.ui.component.Refreshable;
 import com.dormitory.ui.component.RoundedPanel;
 import com.dormitory.ui.component.Toast;
 import com.dormitory.util.TableLoadingUtil;
@@ -25,7 +27,7 @@ import java.util.List;
  * 费用管理面板
  * 支持费用信息的增删改查、状态筛选和标记已缴费
  */
-public class FeeManagePanel extends JPanel {
+public class FeeManagePanel extends JPanel implements Refreshable {
 
     private final FeeService feeService = new FeeService();
     private final StudentService studentService = new StudentService();
@@ -77,21 +79,25 @@ public class FeeManagePanel extends JPanel {
         JButton addBtn = createStyledButton("新增费用", AppConstants.PRIMARY);
         addBtn.addActionListener(e -> showAddDialog());
 
+        JButton overdueBtn = createStyledButton("批量标记逾期", new Color(0xE67E22));
+        overdueBtn.addActionListener(e -> doBatchMarkOverdue());
+
         JButton refreshBtn = createStyledButton("刷新", new Color(0x636E72));
         refreshBtn.addActionListener(e -> refreshData());
 
         rightPanel.add(addBtn);
+        rightPanel.add(overdueBtn);
         rightPanel.add(refreshBtn);
         topPanel.add(rightPanel, BorderLayout.EAST);
 
         add(topPanel, BorderLayout.NORTH);
 
         // ===== 表格区域 =====
-        String[] columnNames = {"学生学号", "学生姓名", "房间号", "金额", "费用类型", "状态", "学期", "创建时间", "操作"};
+        String[] columnNames = {"学生学号", "学生姓名", "房间号", "金额", "费用类型", "状态", "学期", "截止日期", "创建时间", "操作"};
         tableModel = new DefaultTableModel(columnNames, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
-                return column == 8;
+                return column == 9;
             }
         };
 
@@ -100,7 +106,7 @@ public class FeeManagePanel extends JPanel {
         styleTable(table);
 
         // 列宽
-        int[] colWidths = {90, 80, 70, 80, 80, 70, 100, 140, 220};
+        int[] colWidths = {90, 80, 70, 80, 80, 70, 100, 140, 140, 220};
         for (int i = 0; i < colWidths.length && i < table.getColumnCount(); i++) {
             table.getColumnModel().getColumn(i).setPreferredWidth(colWidths[i]);
         }
@@ -123,7 +129,7 @@ public class FeeManagePanel extends JPanel {
         });
 
         // 操作列
-        TableColumn actionCol = table.getColumnModel().getColumn(8);
+        TableColumn actionCol = table.getColumnModel().getColumn(9);
         actionCol.setMinWidth(220);
         actionCol.setCellRenderer(new ActionButtonRenderer());
         actionCol.setCellEditor(new ActionButtonEditor());
@@ -204,6 +210,7 @@ public class FeeManagePanel extends JPanel {
                     feeTypeText,
                     statusText,
                     f.getSemester() != null ? f.getSemester() : "-",
+                    f.getDueDate() != null ? DateUtil.formatDateTime(f.getDueDate()) : "-",
                     f.getCreatedAt() != null ? DateUtil.formatDateTime(f.getCreatedAt()) : "-",
                     f.getStatus() // 原始状态值用于操作列判断
             });
@@ -228,7 +235,7 @@ public class FeeManagePanel extends JPanel {
         Window owner = SwingUtilities.getWindowAncestor(this);
         JDialog dialog = new JDialog(owner instanceof Frame ? (Frame) owner : null,
                 isEdit ? "编辑费用" : "新增费用", true);
-        dialog.setSize(580, 560);
+        dialog.setSize(580, 620);
         dialog.setLocationRelativeTo(this);
         dialog.setResizable(false);
 
@@ -355,8 +362,21 @@ public class FeeManagePanel extends JPanel {
         gbc.gridx = 1; gbc.weightx = 1.0;
         formPanel.add(semesterField, gbc);
 
-        // 说明
+        // 缴费截止日期
         gbc.gridx = 0; gbc.gridy = 5; gbc.weightx = 0;
+        formPanel.add(createFormLabel("截止日期："), gbc);
+        JTextField dueDateField = new JTextField();
+        dueDateField.setFont(new Font("Microsoft YaHei", Font.PLAIN, AppConstants.FONT_BODY));
+        dueDateField.setPreferredSize(new Dimension(240, 32));
+        dueDateField.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(AppConstants.BORDER, 1),
+                BorderFactory.createEmptyBorder(4, 8, 4, 8)));
+        dueDateField.putClientProperty("JTextField.placeholderText", "例如: 2024-12-31 23:59:59");
+        gbc.gridx = 1; gbc.weightx = 1.0;
+        formPanel.add(dueDateField, gbc);
+
+        // 说明
+        gbc.gridx = 0; gbc.gridy = 6; gbc.weightx = 0;
         gbc.anchor = GridBagConstraints.NORTHWEST;
         formPanel.add(createFormLabel("说明："), gbc);
         JTextArea descArea = new JTextArea(3, 20);
@@ -379,6 +399,7 @@ public class FeeManagePanel extends JPanel {
             feeTypeBox.setSelectedItem(fee.getFeeType());
             statusBox.setSelectedItem(fee.getStatus());
             semesterField.setText(fee.getSemester() != null ? fee.getSemester() : "");
+            dueDateField.setText(fee.getDueDate() != null ? DateUtil.formatDateTime(fee.getDueDate()) : "");
             descArea.setText(fee.getDescription() != null ? fee.getDescription() : "");
         }
 
@@ -417,6 +438,17 @@ public class FeeManagePanel extends JPanel {
                 return;
             }
 
+            String dueDateText = dueDateField.getText().trim();
+            LocalDateTime dueDate = null;
+            if (!dueDateText.isEmpty()) {
+                try {
+                    dueDate = DateUtil.parseDateTime(dueDateText);
+                } catch (Exception ex) {
+                    Toast.show(dialog, "截止日期格式不正确，请使用 yyyy-MM-dd HH:mm:ss 格式", "warning");
+                    return;
+                }
+            }
+
             Fee f = isEdit ? fee : new Fee();
             f.setStudentId(selectedStudent.id);
             f.setRoomId(selectedStudent.roomId);
@@ -424,6 +456,7 @@ public class FeeManagePanel extends JPanel {
             f.setFeeType((String) feeTypeBox.getSelectedItem());
             f.setStatus((String) statusBox.getSelectedItem());
             f.setSemester(semesterField.getText().trim());
+            f.setDueDate(dueDate);
             f.setDescription(descArea.getText().trim());
 
             new SwingWorker<Void, Void>() {
@@ -444,6 +477,7 @@ public class FeeManagePanel extends JPanel {
                         Toast.show(FeeManagePanel.this, isEdit ? "修改成功" : "新增成功", "success");
                         dialog.dispose();
                         refreshData();
+                        refreshDashboard();
                     } catch (Exception ex) {
                         String msg = ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage();
                         Toast.show(dialog, "保存失败: " + msg, "error");
@@ -485,6 +519,7 @@ public class FeeManagePanel extends JPanel {
                     get();
                     Toast.show(FeeManagePanel.this, "删除成功", "success");
                     refreshData();
+                    refreshDashboard();
                 } catch (Exception e) {
                     String msg = e.getCause() != null ? e.getCause().getMessage() : e.getMessage();
                     Toast.show(FeeManagePanel.this, "删除失败: " + msg, "error");
@@ -518,6 +553,37 @@ public class FeeManagePanel extends JPanel {
                     get();
                     Toast.show(FeeManagePanel.this, "标记已缴费成功", "success");
                     refreshData();
+                    refreshDashboard();
+                } catch (Exception e) {
+                    String msg = e.getCause() != null ? e.getCause().getMessage() : e.getMessage();
+                    Toast.show(FeeManagePanel.this, "操作失败: " + msg, "error");
+                }
+            }
+        }.execute();
+    }
+
+    /**
+     * 批量标记逾期
+     */
+    private void doBatchMarkOverdue() {
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "确定要将所有超过缴费截止日期的未缴费账单标记为逾期吗？",
+                "确认批量操作", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (confirm != JOptionPane.YES_OPTION) return;
+
+        new SwingWorker<Integer, Void>() {
+            @Override
+            protected Integer doInBackground() throws Exception {
+                return feeService.batchMarkOverdue();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    int count = get();
+                    Toast.show(FeeManagePanel.this, "批量标记完成，共" + count + "条账单已标记为逾期", "success");
+                    refreshData();
+                    refreshDashboard();
                 } catch (Exception e) {
                     String msg = e.getCause() != null ? e.getCause().getMessage() : e.getMessage();
                     Toast.show(FeeManagePanel.this, "操作失败: " + msg, "error");
@@ -539,6 +605,16 @@ public class FeeManagePanel extends JPanel {
                 },
                 e -> Toast.show(FeeManagePanel.this, "加载数据失败: " + e.getMessage(), "error")
         );
+    }
+
+    /**
+     * 刷新首页数据
+     */
+    private void refreshDashboard() {
+        MainFrame mainFrame = MainFrame.getInstance();
+        if (mainFrame != null) {
+            mainFrame.refreshPanel("dashboard");
+        }
     }
 
     // ==================== 工具方法 ====================
@@ -578,7 +654,16 @@ public class FeeManagePanel extends JPanel {
                     boolean isSelected, boolean hasFocus, int row, int column) {
                 Component c = super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, column);
                 if (!isSelected) {
-                    c.setBackground(row % 2 == 0 ? Color.WHITE : new Color(0xF8F9FA));
+                    if (row < currentFees.size()) {
+                        Fee fee = currentFees.get(row);
+                        if (AppConstants.FEE_OVERDUE.equals(fee.getStatus())) {
+                            c.setBackground(new Color(0xFDEDEC));
+                        } else {
+                            c.setBackground(row % 2 == 0 ? Color.WHITE : new Color(0xF8F9FA));
+                        }
+                    } else {
+                        c.setBackground(row % 2 == 0 ? Color.WHITE : new Color(0xF8F9FA));
+                    }
                 }
                 ((JLabel) c).setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
                 return c;
@@ -664,10 +749,12 @@ public class FeeManagePanel extends JPanel {
             setBackground(isSelected ? table.getSelectionBackground()
                     : (row % 2 == 0 ? Color.WHITE : new Color(0xF8F9FA)));
 
-            // 只有未缴费的才显示"标记已缴"按钮
+            // 未缴费和逾期状态都显示"标记已缴"按钮
             if (row < currentFees.size()) {
                 Fee fee = currentFees.get(row);
-                paidBtn.setVisible(AppConstants.FEE_UNPAID.equals(fee.getStatus()));
+                boolean isUnpaidOrOverdue = AppConstants.FEE_UNPAID.equals(fee.getStatus())
+                        || AppConstants.FEE_OVERDUE.equals(fee.getStatus());
+                paidBtn.setVisible(isUnpaidOrOverdue);
             }
             return this;
         }
@@ -715,10 +802,12 @@ public class FeeManagePanel extends JPanel {
             currentRow = row;
             panel.setBackground(table.getSelectionBackground());
 
-            // 只有未缴费才显示
+            // 未缴费和逾期状态都显示"标记已缴"按钮
             if (row < currentFees.size()) {
                 Fee fee = currentFees.get(row);
-                paidBtn.setVisible(AppConstants.FEE_UNPAID.equals(fee.getStatus()));
+                boolean isUnpaidOrOverdue = AppConstants.FEE_UNPAID.equals(fee.getStatus())
+                        || AppConstants.FEE_OVERDUE.equals(fee.getStatus());
+                paidBtn.setVisible(isUnpaidOrOverdue);
             }
             return panel;
         }

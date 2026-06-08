@@ -16,6 +16,7 @@ public class Fee {
     private String status;
     private String semester;
     private String description;
+    private LocalDateTime dueDate;
     private LocalDateTime createdAt;
     private LocalDateTime paidAt;
 
@@ -28,7 +29,8 @@ public class Fee {
     }
 
     public Fee(Long id, Long studentId, Long roomId, BigDecimal amount, String feeType,
-               String status, String semester, String description, LocalDateTime createdAt, LocalDateTime paidAt) {
+               String status, String semester, String description, LocalDateTime dueDate,
+               LocalDateTime createdAt, LocalDateTime paidAt) {
         this.id = id;
         this.studentId = studentId;
         this.roomId = roomId;
@@ -37,6 +39,7 @@ public class Fee {
         this.status = status;
         this.semester = semester;
         this.description = description;
+        this.dueDate = dueDate;
         this.createdAt = createdAt;
         this.paidAt = paidAt;
     }
@@ -105,6 +108,14 @@ public class Fee {
         this.description = description;
     }
 
+    public LocalDateTime getDueDate() {
+        return dueDate;
+    }
+
+    public void setDueDate(LocalDateTime dueDate) {
+        this.dueDate = dueDate;
+    }
+
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
@@ -156,11 +167,12 @@ public class Fee {
                 ", status='" + status + '\'' +
                 ", semester='" + semester + '\'' +
                 ", description='" + description + '\'' +
+                ", dueDate=" + dueDate +
+                ", createdAt=" + createdAt +
+                ", paidAt=" + paidAt +
                 ", studentName='" + studentName + '\'' +
                 ", studentNo='" + studentNo + '\'' +
                 ", roomNumber='" + roomNumber + '\'' +
-                ", createdAt=" + createdAt +
-                ", paidAt=" + paidAt +
                 '}';
     }
 }

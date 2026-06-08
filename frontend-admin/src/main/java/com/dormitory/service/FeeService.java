@@ -63,6 +63,23 @@ public class FeeService {
         logger.info("标记费用已缴, 费用ID: {}", id);
     }
 
+    public void markAsOverdue(Long id) {
+        feeDao.markAsOverdue(id);
+        log("标记逾期", "费用管理", "标记费用逾期, 费用ID: " + id);
+        logger.info("标记费用逾期, 费用ID: {}", id);
+    }
+
+    public int batchMarkOverdue() {
+        int count = feeDao.batchMarkOverdue();
+        log("批量标记逾期", "费用管理", "批量标记逾期账单, 共" + count + "条");
+        logger.info("批量标记逾期账单, 共{}条", count);
+        return count;
+    }
+
+    public int countByStatus(String status) {
+        return feeDao.countByStatus(status);
+    }
+
     private void log(String operation, String module, String detail) {
         OperationLog log = new OperationLog();
         User currentUser = SessionManager.getInstance().getCurrentUser();

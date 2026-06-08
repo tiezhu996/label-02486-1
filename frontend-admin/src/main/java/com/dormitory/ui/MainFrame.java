@@ -2,6 +2,7 @@ package com.dormitory.ui;
 
 import com.dormitory.config.AppConstants;
 import com.dormitory.ui.component.HeaderPanel;
+import com.dormitory.ui.component.Refreshable;
 import com.dormitory.ui.component.SidebarPanel;
 import com.dormitory.ui.component.Toast;
 import com.dormitory.util.SessionManager;
@@ -16,6 +17,8 @@ import java.util.Map;
  * 包含侧边栏、顶部栏和内容区域（CardLayout）
  */
 public class MainFrame extends JFrame {
+
+    private static MainFrame instance;
 
     private SidebarPanel sidebarPanel;
     private HeaderPanel headerPanel;
@@ -32,6 +35,7 @@ public class MainFrame extends JFrame {
     private final Map<String, String> menuPanelClassMap = new HashMap<>();
 
     public MainFrame() {
+        instance = this;
         setTitle(AppConstants.APP_NAME + " v" + AppConstants.APP_VERSION);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setMinimumSize(new Dimension(1200, 700));
@@ -45,6 +49,25 @@ public class MainFrame extends JFrame {
         String defaultKey = getDefaultMenuKey();
         if (defaultKey != null) {
             showPanel(defaultKey);
+        }
+    }
+
+    /**
+     * 获取主窗口实例
+     */
+    public static MainFrame getInstance() {
+        return instance;
+    }
+
+    /**
+     * 刷新指定菜单的面板数据（如果面板已创建且实现了Refreshable接口）
+     *
+     * @param menuKey 菜单标识
+     */
+    public void refreshPanel(String menuKey) {
+        JPanel panel = panelCache.get(menuKey);
+        if (panel instanceof Refreshable) {
+            SwingUtilities.invokeLater(() -> ((Refreshable) panel).refreshData());
         }
     }
 
@@ -170,6 +193,12 @@ public class MainFrame extends JFrame {
 
         // 切换到目标面板
         cardLayout.show(contentPanel, menuKey);
+
+        // 如果面板实现了Refreshable接口，自动刷新数据
+        JPanel panel = panelCache.get(menuKey);
+        if (panel instanceof Refreshable) {
+            SwingUtilities.invokeLater(() -> ((Refreshable) panel).refreshData());
+        }
     }
 
     /**
