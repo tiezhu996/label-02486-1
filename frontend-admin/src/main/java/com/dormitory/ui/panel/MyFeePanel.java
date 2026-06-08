@@ -34,6 +34,7 @@ public class MyFeePanel extends JPanel {
     private JTable feeTable;
     private DefaultTableModel tableModel;
     private JPanel contentPanel;
+    private List<Fee> currentFees = new ArrayList<>();
 
     public MyFeePanel() {
         initComponents();
@@ -77,7 +78,7 @@ public class MyFeePanel extends JPanel {
         add(contentPanel, BorderLayout.CENTER);
 
         // 表格
-        String[] columnNames = {"金额", "费用类型", "状态", "学期", "说明", "创建时间", "缴费时间"};
+        String[] columnNames = {"金额", "费用类型", "状态", "学期", "缴费截止日期", "说明", "创建时间", "缴费时间"};
         tableModel = new DefaultTableModel(columnNames, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -105,21 +106,35 @@ public class MyFeePanel extends JPanel {
         // 状态列自定义渲染
         feeTable.getColumnModel().getColumn(2).setCellRenderer(new StatusCellRenderer());
 
-        // 设置列宽
         TableColumnModel columnModel = feeTable.getColumnModel();
         columnModel.getColumn(0).setPreferredWidth(100);
         columnModel.getColumn(1).setPreferredWidth(100);
         columnModel.getColumn(2).setPreferredWidth(80);
         columnModel.getColumn(3).setPreferredWidth(120);
-        columnModel.getColumn(4).setPreferredWidth(160);
-        columnModel.getColumn(5).setPreferredWidth(150);
+        columnModel.getColumn(4).setPreferredWidth(110);
+        columnModel.getColumn(5).setPreferredWidth(160);
         columnModel.getColumn(6).setPreferredWidth(150);
+        columnModel.getColumn(7).setPreferredWidth(150);
 
         // 默认居中
-        DefaultTableCellRenderer centerRenderer = new DefaultTableCellRenderer();
-        centerRenderer.setHorizontalAlignment(SwingConstants.CENTER);
+        DefaultTableCellRenderer centerRenderer = new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value,
+                    boolean isSelected, boolean hasFocus, int row, int column) {
+                Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                ((JLabel) c).setHorizontalAlignment(SwingConstants.CENTER);
+                if (!isSelected) {
+                    if (row < currentFees.size() && AppConstants.FEE_OVERDUE.equals(currentFees.get(row).getStatus())) {
+                        c.setBackground(new Color(0xFFF3E0));
+                    } else {
+                        c.setBackground(row % 2 == 0 ? Color.WHITE : new Color(0xF8F9FA));
+                    }
+                }
+                return c;
+            }
+        };
         for (int i = 0; i < columnNames.length; i++) {
-            if (i != 2) { // 状态列使用自定义渲染器
+            if (i != 2) {
                 feeTable.getColumnModel().getColumn(i).setCellRenderer(centerRenderer);
             }
         }
@@ -152,6 +167,7 @@ public class MyFeePanel extends JPanel {
                     return feeService.findByStudentId(student.getId());
                 },
                 fees -> {
+                    currentFees = fees != null ? fees : new ArrayList<>();
                     tableModel.setRowCount(0);
 
                     BigDecimal totalUnpaid = BigDecimal.ZERO;
@@ -160,8 +176,7 @@ public class MyFeePanel extends JPanel {
                         totalUnpaidLabel.setText("¥0.00");
                     } else {
                         for (Fee fee : fees) {
-                            // 计算待缴总额
-                            if (AppConstants.FEE_UNPAID.equals(fee.getStatus())) {
+                            if (AppConstants.FEE_UNPAID.equals(fee.getStatus()) || AppConstants.FEE_OVERDUE.equals(fee.getStatus())) {
                                 totalUnpaid = totalUnpaid.add(fee.getAmount() != null ? fee.getAmount() : BigDecimal.ZERO);
                             }
 
@@ -170,6 +185,7 @@ public class MyFeePanel extends JPanel {
                                     convertFeeType(fee.getFeeType()),
                                     convertFeeStatus(fee.getStatus()),
                                     fee.getSemester() != null ? fee.getSemester() : "-",
+                                    fee.getDueDate() != null ? DateUtil.formatDate(fee.getDueDate()) : "-",
                                     fee.getDescription() != null ? fee.getDescription() : "-",
                                     DateUtil.formatDateTime(fee.getCreatedAt()),
                                     DateUtil.formatDateTime(fee.getPaidAt())
@@ -232,15 +248,19 @@ public class MyFeePanel extends JPanel {
                 switch (text) {
                     case "未缴费":
                         label.setForeground(AppConstants.DANGER);
+                        label.setBackground(row % 2 == 0 ? Color.WHITE : new Color(0xF8F9FA));
                         break;
                     case "已缴费":
                         label.setForeground(AppConstants.SUCCESS);
+                        label.setBackground(row % 2 == 0 ? Color.WHITE : new Color(0xF8F9FA));
                         break;
                     case "已逾期":
-                        label.setForeground(new Color(0xE67E22)); // 橙色
+                        label.setForeground(Color.WHITE);
+                        label.setBackground(new Color(0xE67E22));
                         break;
                     default:
                         label.setForeground(AppConstants.TEXT_PRIMARY);
+                        label.setBackground(row % 2 == 0 ? Color.WHITE : new Color(0xF8F9FA));
                         break;
                 }
             }
