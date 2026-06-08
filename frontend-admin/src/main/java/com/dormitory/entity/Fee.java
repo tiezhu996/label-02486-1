@@ -1,6 +1,7 @@
 package com.dormitory.entity;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -16,6 +17,7 @@ public class Fee {
     private String status;
     private String semester;
     private String description;
+    private LocalDate dueDate;
     private LocalDateTime createdAt;
     private LocalDateTime paidAt;
 
@@ -111,6 +113,14 @@ public class Fee {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public LocalDate getDueDate() {
+        return dueDate;
+    }
+
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
     }
 
     public LocalDateTime getPaidAt() {
