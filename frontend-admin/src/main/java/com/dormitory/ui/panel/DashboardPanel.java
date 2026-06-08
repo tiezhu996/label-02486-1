@@ -4,6 +4,7 @@ import com.dormitory.config.AppConstants;
 import com.dormitory.entity.RepairRequest;
 import com.dormitory.entity.Student;
 import com.dormitory.service.BuildingService;
+import com.dormitory.service.FeeService;
 import com.dormitory.service.RepairService;
 import com.dormitory.service.RoomService;
 import com.dormitory.service.StudentService;
@@ -29,11 +30,13 @@ public class DashboardPanel extends JPanel {
     private final BuildingService buildingService = new BuildingService();
     private final RoomService roomService = new RoomService();
     private final RepairService repairService = new RepairService();
+    private final FeeService feeService = new FeeService();
 
     private StatsCard studentCard;
     private StatsCard buildingCard;
     private StatsCard roomCard;
     private StatsCard repairCard;
+    private StatsCard overdueFeeCard;
 
     private DefaultTableModel recentStudentModel;
     private DefaultTableModel recentRepairModel;
@@ -48,12 +51,10 @@ public class DashboardPanel extends JPanel {
         setBackground(AppConstants.BG_MAIN);
         setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
 
-        // ===== 主内容面板 =====
         JPanel contentPanel = new JPanel();
         contentPanel.setLayout(new BoxLayout(contentPanel, BoxLayout.Y_AXIS));
         contentPanel.setOpaque(false);
 
-        // ----- 标题 -----
         JLabel titleLabel = new JLabel("系统首页");
         titleLabel.setFont(new Font("Microsoft YaHei", Font.BOLD, AppConstants.FONT_TITLE));
         titleLabel.setForeground(AppConstants.TEXT_PRIMARY);
@@ -66,8 +67,7 @@ public class DashboardPanel extends JPanel {
         contentPanel.add(titlePanel);
         contentPanel.add(Box.createVerticalStrut(20));
 
-        // ----- 统计卡片行 -----
-        JPanel statsPanel = new JPanel(new GridLayout(1, 4, 16, 0));
+        JPanel statsPanel = new JPanel(new GridLayout(1, 5, 16, 0));
         statsPanel.setOpaque(false);
         statsPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
         statsPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -75,30 +75,27 @@ public class DashboardPanel extends JPanel {
         studentCard = new StatsCard("学生总数", "加载中...", AppConstants.PRIMARY);
         buildingCard = new StatsCard("楼栋总数", "加载中...", AppConstants.SECONDARY);
         roomCard = new StatsCard("房间总数", "加载中...", AppConstants.SUCCESS);
+        overdueFeeCard = new StatsCard("逾期账单", "加载中...", new Color(0xE67E22));
         repairCard = new StatsCard("待处理报修", "加载中...", AppConstants.DANGER);
 
         statsPanel.add(studentCard);
         statsPanel.add(buildingCard);
         statsPanel.add(roomCard);
+        statsPanel.add(overdueFeeCard);
         statsPanel.add(repairCard);
 
         contentPanel.add(statsPanel);
         contentPanel.add(Box.createVerticalStrut(20));
 
-        // ----- 下方两个区域并列 -----
         JPanel bottomPanel = new JPanel(new GridLayout(1, 2, 16, 0));
         bottomPanel.setOpaque(false);
         bottomPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        // 最近入住学生
         bottomPanel.add(createRecentStudentPanel());
-
-        // 最近报修
         bottomPanel.add(createRecentRepairPanel());
 
         contentPanel.add(bottomPanel);
 
-        // 放入滚动面板以支持内容较多时滚动
         JScrollPane scrollPane = new JScrollPane(contentPanel);
         scrollPane.setBorder(null);
         scrollPane.getViewport().setBackground(AppConstants.BG_MAIN);
@@ -107,22 +104,17 @@ public class DashboardPanel extends JPanel {
         add(scrollPane, BorderLayout.CENTER);
     }
 
-    /**
-     * 创建"最近入住学生"面板
-     */
     private JPanel createRecentStudentPanel() {
         RoundedPanel panel = new RoundedPanel(AppConstants.RADIUS, AppConstants.BG_CARD);
         panel.setLayout(new BorderLayout());
         panel.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
 
-        // 标题
         JLabel sectionTitle = new JLabel("最近入住学生");
         sectionTitle.setFont(new Font("Microsoft YaHei", Font.BOLD, AppConstants.FONT_SUBTITLE));
         sectionTitle.setForeground(AppConstants.TEXT_PRIMARY);
         sectionTitle.setBorder(BorderFactory.createEmptyBorder(0, 0, 12, 0));
         panel.add(sectionTitle, BorderLayout.NORTH);
 
-        // 表格
         String[] columns = {"学号", "姓名", "宿舍楼", "房间号"};
         recentStudentModel = new DefaultTableModel(columns, 0) {
             @Override
@@ -143,22 +135,17 @@ public class DashboardPanel extends JPanel {
         return panel;
     }
 
-    /**
-     * 创建"最近报修"面板
-     */
     private JPanel createRecentRepairPanel() {
         RoundedPanel panel = new RoundedPanel(AppConstants.RADIUS, AppConstants.BG_CARD);
         panel.setLayout(new BorderLayout());
         panel.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
 
-        // 标题
         JLabel sectionTitle = new JLabel("最近报修");
         sectionTitle.setFont(new Font("Microsoft YaHei", Font.BOLD, AppConstants.FONT_SUBTITLE));
         sectionTitle.setForeground(AppConstants.TEXT_PRIMARY);
         sectionTitle.setBorder(BorderFactory.createEmptyBorder(0, 0, 12, 0));
         panel.add(sectionTitle, BorderLayout.NORTH);
 
-        // 表格
         String[] columns = {"报修标题", "学生", "房间号", "状态"};
         recentRepairModel = new DefaultTableModel(columns, 0) {
             @Override
@@ -170,7 +157,6 @@ public class DashboardPanel extends JPanel {
         JTable table = new JTable(recentRepairModel);
         styleTable(table);
 
-        // 状态列渲染器
         table.getColumnModel().getColumn(3).setCellRenderer(new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable t, Object value,
@@ -207,9 +193,6 @@ public class DashboardPanel extends JPanel {
         return panel;
     }
 
-    /**
-     * 统一表格样式
-     */
     private void styleTable(JTable table) {
         table.setFont(new Font("Microsoft YaHei", Font.PLAIN, AppConstants.FONT_BODY));
         table.setRowHeight(36);
@@ -220,7 +203,6 @@ public class DashboardPanel extends JPanel {
         table.setSelectionForeground(AppConstants.TEXT_PRIMARY);
         table.setFillsViewportHeight(true);
 
-        // 交替行颜色
         table.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable t, Object value,
@@ -234,7 +216,6 @@ public class DashboardPanel extends JPanel {
             }
         });
 
-        // 表头样式
         JTableHeader header = table.getTableHeader();
         header.setFont(new Font("Microsoft YaHei", Font.BOLD, AppConstants.FONT_BODY));
         header.setBackground(AppConstants.BG_MAIN);
@@ -244,33 +225,32 @@ public class DashboardPanel extends JPanel {
         header.setReorderingAllowed(false);
     }
 
-    /**
-     * 刷新仪表盘数据（表格查询 loading 最少 300ms）
-     */
     public void refreshData() {
         TableLoadingUtil.executeWithLoading(this,
                 () -> {
                     int students = studentService.count();
                     int buildings = buildingService.count();
                     int rooms = roomService.count();
+                    int overdueFees = feeService.countByStatus(AppConstants.FEE_OVERDUE);
                     int pendingRepairs = repairService.countByStatus(AppConstants.REPAIR_PENDING);
-                    return new int[]{students, buildings, rooms, pendingRepairs};
+                    return new int[]{students, buildings, rooms, overdueFees, pendingRepairs};
                 },
                 c -> {
                     studentCard.setValue(String.valueOf(c[0]));
                     buildingCard.setValue(String.valueOf(c[1]));
                     roomCard.setValue(String.valueOf(c[2]));
-                    repairCard.setValue(String.valueOf(c[3]));
+                    overdueFeeCard.setValue(String.valueOf(c[3]));
+                    repairCard.setValue(String.valueOf(c[4]));
                 },
                 e -> {
                     studentCard.setValue("--");
                     buildingCard.setValue("--");
                     roomCard.setValue("--");
+                    overdueFeeCard.setValue("--");
                     repairCard.setValue("--");
                 }
         );
 
-        // 加载最近入住学生（取前5条）
         TableLoadingUtil.executeWithLoading(this,
                 () -> studentService.findAll(),
                 students -> {
@@ -289,7 +269,6 @@ public class DashboardPanel extends JPanel {
                 e -> recentStudentModel.setRowCount(0)
         );
 
-        // 加载最近报修（取前5条）
         TableLoadingUtil.executeWithLoading(this,
                 () -> repairService.findAll(),
                 repairs -> {

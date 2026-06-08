@@ -223,4 +223,26 @@ public class MainFrame extends JFrame {
         // 回退到侧边栏默认
         return sidebarPanel.getDefaultMenuKey();
     }
+
+    /**
+     * 刷新首页仪表盘数据（如果已缓存）
+     * 在其他模块执行会影响统计数据的操作后调用
+     */
+    public void refreshDashboard() {
+        JPanel panel = panelCache.get("dashboard");
+        if (panel instanceof com.dormitory.ui.panel.DashboardPanel) {
+            SwingUtilities.invokeLater(() -> ((com.dormitory.ui.panel.DashboardPanel) panel).refreshData());
+        }
+    }
+
+    /**
+     * 获取当前MainFrame实例（用于面板间通信）
+     */
+    public static MainFrame getInstance(Component component) {
+        Window window = SwingUtilities.getWindowAncestor(component);
+        if (window instanceof MainFrame) {
+            return (MainFrame) window;
+        }
+        return null;
+    }
 }
