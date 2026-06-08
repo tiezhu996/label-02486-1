@@ -4,6 +4,7 @@ import com.dormitory.config.AppConstants;
 import com.dormitory.ui.component.HeaderPanel;
 import com.dormitory.ui.component.SidebarPanel;
 import com.dormitory.ui.component.Toast;
+import com.dormitory.ui.panel.DashboardPanel;
 import com.dormitory.util.SessionManager;
 
 import javax.swing.*;
@@ -206,6 +207,13 @@ public class MainFrame extends JFrame {
         panel.add(label);
 
         return panel;
+    }
+
+    public void refreshDashboard() {
+        JPanel panel = panelCache.get("dashboard");
+        if (panel instanceof DashboardPanel) {
+            ((DashboardPanel) panel).refreshData();
+        }
     }
 
     /**

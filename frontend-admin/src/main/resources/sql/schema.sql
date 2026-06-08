@@ -92,6 +92,7 @@ CREATE TABLE fee (
     status VARCHAR(20) DEFAULT 'UNPAID' COMMENT '状态: UNPAID/PAID/OVERDUE',
     semester VARCHAR(30) COMMENT '学期',
     description VARCHAR(200) COMMENT '说明',
+    due_date DATE COMMENT '缴费截止日期',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     paid_at DATETIME COMMENT '支付时间',
     FOREIGN KEY (student_id) REFERENCES student(id) ON DELETE CASCADE,
@@ -215,10 +216,10 @@ INSERT INTO student (user_id, student_no, name, gender, grade, major, class_name
 (3, '2024002', '李四', '男', '2024', '软件工程', '软工2401班', '13800000002', 1, '2024-09-01');
 
 -- 住宿费用
-INSERT INTO fee (student_id, room_id, amount, fee_type, status, semester, description) VALUES
-(1, 1, 1200.00, 'ACCOMMODATION', 'PAID', '2024-2025-1', '2024年秋季学期住宿费'),
-(1, 1, 200.00, 'UTILITY', 'UNPAID', '2024-2025-1', '2024年秋季学期水电费'),
-(2, 1, 1200.00, 'ACCOMMODATION', 'UNPAID', '2024-2025-1', '2024年秋季学期住宿费');
+INSERT INTO fee (student_id, room_id, amount, fee_type, status, semester, description, due_date) VALUES
+(1, 1, 1200.00, 'ACCOMMODATION', 'PAID', '2024-2025-1', '2024年秋季学期住宿费', '2024-10-31'),
+(1, 1, 200.00, 'UTILITY', 'UNPAID', '2024-2025-1', '2024年秋季学期水电费', '2025-01-15'),
+(2, 1, 1200.00, 'ACCOMMODATION', 'UNPAID', '2024-2025-1', '2024年秋季学期住宿费', '2025-01-15');
 
 -- 维修报修
 INSERT INTO repair_request (student_id, room_id, title, description, status, priority) VALUES
