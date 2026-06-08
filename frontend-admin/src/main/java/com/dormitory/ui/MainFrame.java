@@ -4,6 +4,7 @@ import com.dormitory.config.AppConstants;
 import com.dormitory.ui.component.HeaderPanel;
 import com.dormitory.ui.component.SidebarPanel;
 import com.dormitory.ui.component.Toast;
+import com.dormitory.ui.panel.DashboardPanel;
 import com.dormitory.util.SessionManager;
 
 import javax.swing.*;
@@ -133,8 +134,7 @@ public class MainFrame extends JFrame {
                     "确定要退出登录吗？",
                     "确认退出",
                     JOptionPane.YES_NO_OPTION,
-                    JOptionPane.QUESTION_MESSAGE
-            );
+                    JOptionPane.QUESTION_MESSAGE);
             if (result == JOptionPane.YES_OPTION) {
                 SessionManager.getInstance().logout();
                 dispose();
@@ -206,6 +206,19 @@ public class MainFrame extends JFrame {
         panel.add(label);
 
         return panel;
+    }
+
+    /**
+     * 刷新已缓存的首页 Dashboard 统计数据。
+     * 当费用、报修等数据发生变更（新增 / 编辑 / 删除 / 批量标记逾期 / 标记已缴等）后，
+     * 调用此方法可以让首页统计卡片（含逾期账单数）保持与最新数据同步。
+     * 若首页面板尚未被打开过（未缓存），则无需刷新。
+     */
+    public void refreshDashboard() {
+        JPanel panel = panelCache.get("dashboard");
+        if (panel instanceof DashboardPanel) {
+            ((DashboardPanel) panel).refreshData();
+        }
     }
 
     /**

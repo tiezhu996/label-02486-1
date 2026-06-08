@@ -5,7 +5,6 @@ import com.dormitory.entity.Fee;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.math.BigDecimal;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
@@ -93,7 +92,7 @@ public class FeeDao {
     }
 
     public void save(Fee f) {
-        String sql = "INSERT INTO fee (student_id,room_id,amount,fee_type,status,semester,description) VALUES (?,?,?,?,?,?,?)";
+        String sql = "INSERT INTO fee (student_id,room_id,amount,fee_type,status,semester,description,due_date) VALUES (?,?,?,?,?,?,?,?)";
         try (Connection conn = DatabaseConfig.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, f.getStudentId());
@@ -103,6 +102,7 @@ public class FeeDao {
             ps.setString(5, f.getStatus());
             ps.setString(6, f.getSemester());
             ps.setString(7, f.getDescription());
+            ps.setObject(8, f.getDueDate() != null ? java.sql.Date.valueOf(f.getDueDate()) : null);
             ps.executeUpdate();
         } catch (SQLException e) {
             logger.error("保存费用记录失败", e);
@@ -111,7 +111,7 @@ public class FeeDao {
     }
 
     public void update(Fee f) {
-        String sql = "UPDATE fee SET student_id=?,room_id=?,amount=?,fee_type=?,status=?,semester=?,description=? WHERE id=?";
+        String sql = "UPDATE fee SET student_id=?,room_id=?,amount=?,fee_type=?,status=?,semester=?,description=?,due_date=? WHERE id=?";
         try (Connection conn = DatabaseConfig.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, f.getStudentId());
@@ -121,7 +121,8 @@ public class FeeDao {
             ps.setString(5, f.getStatus());
             ps.setString(6, f.getSemester());
             ps.setString(7, f.getDescription());
-            ps.setLong(8, f.getId());
+            ps.setObject(8, f.getDueDate() != null ? java.sql.Date.valueOf(f.getDueDate()) : null);
+            ps.setLong(9, f.getId());
             ps.executeUpdate();
         } catch (SQLException e) {
             logger.error("更新费用记录失败: {}", f.getId(), e);
@@ -153,6 +154,55 @@ public class FeeDao {
         }
     }
 
+    /**
+     * 批量将超过缴费截止日期且仍未缴的账单标记为逾期
+     *
+     * @return 受影响的账单ID列表
+     */
+    public List<Long> markOverdueBatch() {
+        String selectSql = "SELECT id FROM fee WHERE status='UNPAID' AND due_date IS NOT NULL AND due_date < CURDATE()";
+        String updateSql = "UPDATE fee SET status='OVERDUE' WHERE status='UNPAID' AND due_date IS NOT NULL AND due_date < CURDATE()";
+        List<Long> ids = new ArrayList<>();
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement selectPs = conn.prepareStatement(selectSql);
+             ResultSet rs = selectPs.executeQuery()) {
+            while (rs.next()) {
+                ids.add(rs.getLong(1));
+            }
+        } catch (SQLException e) {
+            logger.error("查询逾期费用失败", e);
+            throw new RuntimeException("查询逾期费用失败", e);
+        }
+        if (ids.isEmpty()) {
+            return ids;
+        }
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(updateSql)) {
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            logger.error("批量标记逾期失败", e);
+            throw new RuntimeException("批量标记逾期失败", e);
+        }
+        return ids;
+    }
+
+    public int countByStatus(String status) {
+        String sql = "SELECT COUNT(*) FROM fee WHERE status=?";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, status);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1);
+                }
+            }
+        } catch (SQLException e) {
+            logger.error("统计费用数量失败, 状态: {}", status, e);
+            throw new RuntimeException("统计费用数量失败", e);
+        }
+        return 0;
+    }
+
     private Fee mapRow(ResultSet rs) throws SQLException {
         Fee fee = new Fee();
         fee.setId(rs.getLong("id"));
@@ -163,6 +213,8 @@ public class FeeDao {
         fee.setStatus(rs.getString("status"));
         fee.setSemester(rs.getString("semester"));
         fee.setDescription(rs.getString("description"));
+        Date due = rs.getDate("due_date");
+        fee.setDueDate(due != null ? due.toLocalDate() : null);
         fee.setCreatedAt(rs.getTimestamp("created_at") != null ? rs.getTimestamp("created_at").toLocalDateTime() : null);
         fee.setPaidAt(rs.getTimestamp("paid_at") != null ? rs.getTimestamp("paid_at").toLocalDateTime() : null);
         fee.setStudentName(rs.getString("student_name"));

@@ -63,6 +63,29 @@ public class FeeService {
         logger.info("标记费用已缴, 费用ID: {}", id);
     }
 
+    /**
+     * 批量将超过缴费截止日期且仍未缴的账单标记为逾期
+     *
+     * @return 本次新标记为逾期的账单数量
+     */
+    public int markOverdueBatch() {
+        List<Long> overdueIds = feeDao.markOverdueBatch();
+        int count = overdueIds.size();
+        if (count > 0) {
+            log("批量标记逾期", "费用管理",
+                    "批量标记逾期账单, 数量: " + count + ", 费用ID列表: " + overdueIds);
+            logger.info("批量标记逾期账单, 数量: {}, 费用ID列表: {}", count, overdueIds);
+        } else {
+            log("批量标记逾期", "费用管理", "批量标记逾期账单, 无符合条件的账单");
+            logger.info("批量标记逾期账单, 无符合条件的账单");
+        }
+        return count;
+    }
+
+    public int countByStatus(String status) {
+        return feeDao.countByStatus(status);
+    }
+
     private void log(String operation, String module, String detail) {
         OperationLog log = new OperationLog();
         User currentUser = SessionManager.getInstance().getCurrentUser();

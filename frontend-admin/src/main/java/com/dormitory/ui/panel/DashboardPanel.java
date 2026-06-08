@@ -4,6 +4,7 @@ import com.dormitory.config.AppConstants;
 import com.dormitory.entity.RepairRequest;
 import com.dormitory.entity.Student;
 import com.dormitory.service.BuildingService;
+import com.dormitory.service.FeeService;
 import com.dormitory.service.RepairService;
 import com.dormitory.service.RoomService;
 import com.dormitory.service.StudentService;
@@ -29,11 +30,13 @@ public class DashboardPanel extends JPanel {
     private final BuildingService buildingService = new BuildingService();
     private final RoomService roomService = new RoomService();
     private final RepairService repairService = new RepairService();
+    private final FeeService feeService = new FeeService();
 
     private StatsCard studentCard;
     private StatsCard buildingCard;
     private StatsCard roomCard;
     private StatsCard repairCard;
+    private StatsCard overdueFeeCard;
 
     private DefaultTableModel recentStudentModel;
     private DefaultTableModel recentRepairModel;
@@ -67,7 +70,7 @@ public class DashboardPanel extends JPanel {
         contentPanel.add(Box.createVerticalStrut(20));
 
         // ----- 统计卡片行 -----
-        JPanel statsPanel = new JPanel(new GridLayout(1, 4, 16, 0));
+        JPanel statsPanel = new JPanel(new GridLayout(1, 5, 16, 0));
         statsPanel.setOpaque(false);
         statsPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
         statsPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -76,11 +79,13 @@ public class DashboardPanel extends JPanel {
         buildingCard = new StatsCard("楼栋总数", "加载中...", AppConstants.SECONDARY);
         roomCard = new StatsCard("房间总数", "加载中...", AppConstants.SUCCESS);
         repairCard = new StatsCard("待处理报修", "加载中...", AppConstants.DANGER);
+        overdueFeeCard = new StatsCard("逾期账单数", "加载中...", new Color(0xE67E22));
 
         statsPanel.add(studentCard);
         statsPanel.add(buildingCard);
         statsPanel.add(roomCard);
         statsPanel.add(repairCard);
+        statsPanel.add(overdueFeeCard);
 
         contentPanel.add(statsPanel);
         contentPanel.add(Box.createVerticalStrut(20));
@@ -254,19 +259,22 @@ public class DashboardPanel extends JPanel {
                     int buildings = buildingService.count();
                     int rooms = roomService.count();
                     int pendingRepairs = repairService.countByStatus(AppConstants.REPAIR_PENDING);
-                    return new int[]{students, buildings, rooms, pendingRepairs};
+                    int overdueFees = feeService.countByStatus(AppConstants.FEE_OVERDUE);
+                    return new int[]{students, buildings, rooms, pendingRepairs, overdueFees};
                 },
                 c -> {
                     studentCard.setValue(String.valueOf(c[0]));
                     buildingCard.setValue(String.valueOf(c[1]));
                     roomCard.setValue(String.valueOf(c[2]));
                     repairCard.setValue(String.valueOf(c[3]));
+                    overdueFeeCard.setValue(String.valueOf(c[4]));
                 },
                 e -> {
                     studentCard.setValue("--");
                     buildingCard.setValue("--");
                     roomCard.setValue("--");
                     repairCard.setValue("--");
+                    overdueFeeCard.setValue("--");
                 }
         );
 
